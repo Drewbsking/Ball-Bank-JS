@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Web Serial Logger</title>
+</head>
+<body>
+
+<h2>Dual COM Logger</h2>
+
+<button onclick="connectPort1()">Connect Port 1</button>
+<button onclick="connectPort2()">Connect Port 2</button>
+<button onclick="downloadCSV()">Download CSV</button>
+
+<h3>Port 1</h3>
+<pre id="output1"></pre>
+
+<h3>Port 2</h3>
+<pre id="output2"></pre>
+
+<script>
+let port1, port2;
+let logData = [];
+
+// Connect Port 1
+async function connectPort1() {
+    port1 = await navigator.serial.requestPort();
+    await port1.open({ baudRate: 9600 });
+    readPort(port1, "output1", "PORT1");
+}
+
+// Connect Port 2
+async function connectPort2() {
+    port2 = await navigator.serial.requestPort();
+    await port2.open({ baudRate: 9600 });
+    readPort(port2, "output2", "PORT2");
+}
+
+// Read function
+async function readPort(port, outputId, label) {
+    const decoder = new TextDecoderStream();
+    port.readable.pipeTo(decoder.writable);
+
+    const reader = decoder.readable.getReader();
+    const output = document.getElementById(outputId);
+
+    while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        const timestamp = new Date().toISOString();
+
+        // Show on screen
+        output.textContent += value;
+        output.scrollTop = output.scrollHeight;
+
+        // Save to log
+        logData.push(`${timestamp},${label},"${value.trim()}"`);
+    }
+}
+
+// Download CSV
+function downloadCSV() {
+    const header = "timestamp,source,data\n";
+    const csv = header + logData.join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "serial_log.csv";
+    a.click();
+
+    URL.revokeObjectURL(url);
+}
+</script>
+
+</body>
+</html>
